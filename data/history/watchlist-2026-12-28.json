@@ -26,5 +26,86 @@
     }
   ],
   "picks": [],
-  "quotes": {}
+  "quotes": {
+    "AVGO": {
+      "value": 398.38,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "NVDA": {
+      "value": 141.83,
+      "asOf": "2026-12-24T18:00:00Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "AMD": {
+      "value": 481.1,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "TSM": {
+      "value": 348.11,
+      "asOf": "2026-12-24T18:00:02Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "MU": {
+      "value": 760.19,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "VRT": {
+      "value": 185.55,
+      "asOf": "2026-12-24T18:00:02Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "VST": {
+      "value": 148.74,
+      "asOf": "2026-12-24T18:00:02Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "CEG": {
+      "value": 280.655,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "ETN": {
+      "value": 335.28,
+      "asOf": "2026-12-24T18:00:02Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "AAPL": {
+      "value": 345.67,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "AMZN": {
+      "value": 274.21,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "MSFT": {
+      "value": 466.63,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "META": {
+      "value": 736.89,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "GOOGL": {
+      "value": 292.91,
+      "asOf": "2026-12-24T18:00:01Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "TSLA": {
+      "value": 393.52,
+      "asOf": "2026-12-24T18:00:00Z",
+      "source": "Yahoo Finance · regular market"
+    },
+    "SPY": {
+      "value": 740.23,
+      "asOf": "2026-12-24T18:00:00Z",
+      "source": "Yahoo Finance · regular market"
+    }
+  }
 }
