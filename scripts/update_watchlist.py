@@ -148,6 +148,8 @@ def save(path,body):
     os.replace(tmp.name,path)
 
 def build():
+    import tomllib
+    from zipfile import ZipFile, ZIP_DEFLATED
     repo=os.environ.get("PUBLIC_REPO","")
     require(re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+",repo),"Set PUBLIC_REPO to the public GitHub owner/repo")
     out=ROOT/"public"
@@ -155,6 +157,11 @@ def build():
     for path in ("index.html","config/universe.json"):
         shutil.copyfile(ROOT/path,out/path)
     save(out/"_redirects",f"/data/latest.json https://raw.githubusercontent.com/{repo}/main/data/latest.json 200!\n")
+    headers=tomllib.loads((ROOT/"netlify.toml").read_text("utf8"))["headers"]
+    save(out/"_headers","".join(h["for"]+"\n"+"".join("  "+k+": "+v+"\n" for k,v in h["values"].items()) for h in headers))
+    with ZipFile(ROOT/"watchlist-deploy.zip","w",ZIP_DEFLATED) as archive:
+        for path in ("index.html","config/universe.json","_headers","_redirects"):
+            archive.write(out/path,path)
 
 def main():
     p=argparse.ArgumentParser()
