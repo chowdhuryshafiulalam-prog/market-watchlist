@@ -133,10 +133,12 @@ def fetch(t):
             m=json.load(response)["chart"]["result"][0]["meta"]
         require(m["symbol"]==t and m["currency"]=="USD","Unexpected symbol or currency")
         ts=datetime.fromtimestamp(m["regularMarketTime"],timezone.utc).isoformat().replace("+00:00","Z")
-        require(age(ts)<CFG["staleHours"],"Stale provider time")
+        require(age(ts)<96,"Provider timestamp is at least four days old")
+        if age(ts)>=CFG["staleHours"]:
+            print(t,"stale reference only",ts)
         return t,{"value":number(m["regularMarketPrice"]),"asOf":ts,"source":"Yahoo Finance · regular market"}
     except Exception as exc:
-        print(t,"unchanged:",type(exc).__name__)
+        print(t,"unchanged:",type(exc).__name__,str(exc)[:90] if isinstance(exc,ValueError) else "")
         return t,None
 
 def save(path,body):
@@ -185,7 +187,7 @@ def main():
         with ThreadPoolExecutor(max_workers=3) as pool:
             for t,q in pool.map(fetch,TIERS):
                 prev=d["quotes"].get(t)
-                if q and (not prev or stamp(q["asOf"])>stamp(prev["asOf"])):
+                if q and (not prev or (age(q["asOf"])<CFG["staleHours"] and stamp(q["asOf"])>stamp(prev["asOf"]))):
                     d["quotes"][t]=q
     if d==old:
         print("No newer data. Existing files retained.")
