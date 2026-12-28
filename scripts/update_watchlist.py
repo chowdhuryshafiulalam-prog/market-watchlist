@@ -133,12 +133,12 @@ def fetch(t):
             m=json.load(response)["chart"]["result"][0]["meta"]
         require(m["symbol"]==t and m["currency"]=="USD","Unexpected symbol or currency")
         ts=datetime.fromtimestamp(m["regularMarketTime"],timezone.utc).isoformat().replace("+00:00","Z")
-        require(age(ts)<96,"Provider timestamp is at least four days old")
+        require(age(ts)<96,"Rejected old provider timestamp "+ts)
         if age(ts)>=CFG["staleHours"]:
             print(t,"stale reference only",ts)
         return t,{"value":number(m["regularMarketPrice"]),"asOf":ts,"source":"Yahoo Finance · regular market"}
     except Exception as exc:
-        print(t,"unchanged:",type(exc).__name__,str(exc)[:90] if isinstance(exc,ValueError) else "")
+        print(t,"unchanged:",type(exc).__name__,getattr(exc,"code",""),str(exc)[:90] if isinstance(exc,ValueError) else "")
         return t,None
 
 def save(path,body):
