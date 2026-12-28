@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Intelligence & Watchlist</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f2ea;color:#192d29;font:15px/1.5 system-ui,sans-serif}
+main,header,footer{width:min(1190px,93%);margin:auto}header{padding:30px 0 18px;border-top:6px solid #173e34}
+.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row{justify-content:space-between}
+h1,h2,h3{font:normal 42px/1.1 Georgia,serif;margin:12px 0;letter-spacing:-.035em}h2{font-size:30px}h3{font-size:25px}
+small,.label,th{color:#53665e;font:600 11px/1.5 system-ui;letter-spacing:.09em;text-transform:uppercase}
+button,select,input{border:1px solid #c3cbc3;background:#fffdf9;color:inherit;padding:10px 14px;font:inherit;border-radius:5px}
+button,summary,select{cursor:pointer;font-weight:600}button:hover,button.primary{color:white;background:#164e3e}
+#status{background:#ffedca;border-left:4px solid #aa5b12;padding:13px;margin-bottom:22px;color:#754011}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:16px}
+article,.paper{background:#fffefb;border:1px solid #d8d9ce;padding:20px;border-radius:6px;overflow-wrap:anywhere}
+article{border-top:4px solid #24614f}article strong{font:600 30px Georgia}b,a{color:#195745}
+section,footer{border-top:1px solid #b7c1b7;padding:18px 0;margin-top:24px}
+p{margin:9px 0}.muted,footer{color:#52645d;font-size:14px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:10px;border-bottom:1px solid #e2e5de}td:first-child{font-weight:bold}
+dialog{width:min(1100px,96%);max-height:89vh;background:#f9f8f3;border:0;border-radius:8px;padding:22px;color:inherit}
+dialog::backdrop{background:#0d2726aa}textarea{width:100%;height:38vh;font:14px/1.4 monospace;padding:12px;margin:12px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.pair div{background:#f5f4ed;padding:10px}
+summary{margin:12px 0}.bad,#error{color:#993d20}.good{color:#196145}input{max-width:100%}
+@media(max-width:640px){h1{font-size:34px}button{padding:8px;font-size:13px}.paper,dialog{padding:12px}td,th{padding:7px}}
+</style>
+<header>
+<div class="row"><span class="label">Market Intelligence &nbsp; / &nbsp; U.S. equities</span><small id="date"></small></div>
+<div class="row"><h1 id="title">Daily watchlist</h1><nav id="nav">
+<button id="screen" class="primary">Screener</button><button id="email">Email Digest</button><button id="edit">Daily Data / Import</button>
+</nav></div>
+<div class="row"><span id="sub" class="muted"></span><button id="reset">Reset to latest.json</button></div>
+</header>
+<main><div id="status" role="status">Loading latest.json…</div><div id="page"></div></main>
+<footer>Research only · Verify prices, events and liquidity independently. No trades or emails are sent.</footer>
+<dialog id="modal"><div class="row"><h2 id="heading"></h2><button id="close">Close</button></div>
+<div id="panel"></div><p role="alert" id="error"></p></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), key='market.watchlist.v1', checks=['news','trade','skip','price','chart'];
+let cfg,tiers,active,local=false,warning='';
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const empty=()=>({asOf:null,quotes:{},screener:[],picks:[],sources:[],news:[],meta:{}});
+const money=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:6});
+const stale=t=>!t||Date.now()-Date.parse(t)>=cfg.staleHours*3600000;
+const fmt=t=>t?new Date(t).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':'Undated';
+function test(ok,msg){if(!ok)throw Error(msg)}
+function time(t){
+ test(typeof t==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(t)&&Date.parse(t)<=Date.now()&&new Date(t).toISOString().slice(0,19)===t.slice(0,19),'Use a valid past UTC timestamp ending in Z.')
+}
+function validate(raw){
+ test(obj(raw)&&('quotes'in raw||'screener'in raw),'Expected a snapshot object with quotes or screener.')
+ const d={...empty(),...raw};
+ test(obj(d.quotes)&&obj(d.meta)&&[d.screener,d.news,d.picks,d.sources].every(Array.isArray),'Invalid snapshot sections.')
+ if(d.asOf!=null)time(d.asOf);
+ for(const [t,q] of Object.entries(d.quotes)){
+  test(Object.hasOwn(tiers,t)&&obj(q)&&q.value>0&&q.value<1e9&&Number.isFinite(q.value)&&typeof q.source==='string'&&q.source.trim(),'Invalid quote for '+t);time(q.asOf)
+ }
+ const seen=new Set();
+ for(const r of d.screener){
+  test(obj(r)&&Object.hasOwn(tiers,r.ticker)&&!seen.has(r.ticker)&&(!r.tier||r.tier===tiers[r.ticker]),'Check ticker, tier or duplicate row.')
+  seen.add(r.ticker);
+  test(checks.every(k=>['✓','✕','!','-'].includes(r[k]??'-')),'Use ✓ ✕ ! or - for checks.')
+  if(r.score!=null)test(Number.isInteger(r.score)&&r.score>=0&&r.score<=5,'Score must be 0–5.')
+  if(r.earnings)test(/^\d{4}-\d\d-\d\d$/.test(r.earnings)&&Number.isFinite(Date.parse(r.earnings))&&new Date(r.earnings).toISOString().startsWith(r.earnings),'Invalid earnings date.')
+ }
+ test(d.picks.length<=3&&new Set(d.picks.map(p=>p.ticker)).size===d.picks.length&&d.picks.every(p=>seen.has(p.ticker)&&p.ticker!==cfg.benchmark),'Picks require distinct non-benchmark screener rows.')
+ for(const p of d.picks)for(const k of ['priorClose','exitWrong','exitRight'])if(p[k]!=null){
+  const n=String(p[k]).replace(/^\$/,'').replaceAll(',','');
+  test(/^\d+(\.\d+)?$/.test(n)&&+n>0&&+n<1e9,'Invalid plan price.')
+ }
+ test(d.sources.every(s=>obj(s)&&/^https:\/\//i.test(s.url)&&s.title)&&d.news.every(n=>obj(n)&&n.text),'Check news and HTTPS sources.')
+ return d
+}
+function csv(raw){
+ let lines=[],row=[],v='',quoted=false;
+ for(let i=0;i<raw.length;i++){
+  let c=raw[i];
+  if(c==='"'){if(quoted&&raw[i+1]==='"'){v+='"';i++}else quoted=!quoted}
+  else if(!quoted&&(c===','||c==='\n')){row.push(v.trim());v='';if(c==='\n'){lines.push(row);row=[]}}
+  else v+=c
+ }
+ test(!quoted,'Unclosed CSV quote.');lines.push([...row,v.trim()]);
+ const h=lines.shift(),d=empty(),seen=new Set();
+ test(h.includes('ticker')&&new Set(h).size===h.length&&h.every(k=>['ticker','tier','score','verdict','status','asOf','close','source','earnings',...checks].includes(k)),'Check CSV headers.')
+ for(const values of lines){
+  test(values.length===h.length,'Uneven CSV columns.')
+  let {ticker,asOf,close,source,tier,...r}=Object.fromEntries(h.map((k,i)=>[k,values[i]]).filter(a=>a[1]));
+  test(Object.hasOwn(tiers,ticker)&&!seen.has(ticker),'Unknown or duplicate ticker.');seen.add(ticker);
+  if(close){test(/^\d+(\.\d+)?$/.test(close),'Invalid close.');d.quotes[ticker]={value:+close,asOf,source:source||'Manual'}}
+  if(Object.keys(r).length){
+   if(r.score)r.score=Number(r.score);
+   if(d.screener.length)test(d.asOf===(asOf||null),'Use one editorial timestamp.');
+   d.asOf=asOf||null;d.screener.push({ticker,tier,...r})
+  }else test(close,'Supply checks or close.')
+ }
+ test(lines.length,'No CSV rows.');return d
+}
+function review(r){
+ if(!r)return 'Unchecked';
+ if(r.ticker===cfg.benchmark)return 'Benchmark';
+ if(stale(active.asOf))return 'Stale review';
+ if(!checks.every(k=>r[k]==='✓'||(['news','chart'].includes(k)&&r[k]==='!')))return 'Hold';
+ if(!r.earnings)return 'Verify earnings';
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago'}).format(new Date());
+ const days=(Date.parse(r.earnings)-Date.parse(today))/86400000;
+ return days<0?'Verify earnings':days<=cfg.earningsDays?'Skip · earnings':'5 checks passed'
+}
+function state(){
+ const q=Object.values(active.quotes),old=q.filter(x=>stale(x.asOf)).length;
+ return [warning,local?'Manual Override · this browser only':'',q.length?'Delayed · '+q.length+'/'+Object.keys(tiers).length+' quotes':'No quotes loaded',old?'Stale quotes · '+old:'',active.asOf?'Editorial review · '+fmt(active.asOf)+(stale(active.asOf)?' · Stale':''):active.screener.length?'Stale · undated review':'No editorial review'].filter(Boolean).join('   |   ')
+}
+function entries(o){
+ return Object.entries(o||{}).map(([k,v])=>'<p><b>'+esc(k.replace(/([A-Z])/g,' $1'))+'</b> &nbsp; '+esc(v)+'</p>').join('')
+}
+function quote(t){
+ const q=active.quotes[t];return q?money(q.value)+' · '+fmt(q.asOf)+' · '+esc(q.source)+(stale(q.asOf)?' · STALE':' · delayed'):'—'
+}
+function table(tier=''){
+ return '<div class="scroll"><table><thead><tr>'+['Ticker','News','Trade','Skip','Price','Chart','Review','Verdict'].map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+Object.entries(tiers).filter(([,v])=>!tier||tier===v).map(([t,v])=>{
+ const r=active.screener.find(x=>x.ticker===t);
+ return '<tr><td>'+esc(t)+'<br><small>'+esc(v)+'</small></td>'+checks.map(k=>'<td class="'+(r?.[k]==='✓'?'good':'bad')+'">'+esc(r?.[k]||'–')+'</td>').join('')+'<td>'+review(r)+'<br>'+esc(r?.earnings||'')+'</td><td>'+esc(r?.verdict)+'</td></tr>'
+ }).join('')+'</tbody></table></div>'
+}
+function report(mail=false){
+ const d=active;
+ let html='<p>'+[d.meta.marketTrend,d.meta.sectorMix,d.meta.plansEnd&&'Plans end '+d.meta.plansEnd].filter(Boolean).map(esc).join(' &nbsp; · &nbsp; ')+'</p>';
+ if(d.picks.length){
+ html+='<h2>Names to watch</h2><p class="muted">Submitted plans · Check the review status before using any levels.</p><div class="grid">'+d.picks.map(p=>{
+ const r=d.screener.find(x=>x.ticker===p.ticker);
+ const blocks=[['Buy zone',p.buyZone],[p.priorCloseLabel||'Plan close',p.priorClose],[p.exitWrongLabel||'Invalidation',p.exitWrong],[p.exitRightLabel||'Target',p.exitRight]];
+ const detail=entries(p.details);
+ return '<article><small>'+esc(tiers[p.ticker])+'</small><h3><strong>'+esc(p.ticker)+'</strong> · '+review(r)+'</h3><b>'+esc(p.setupLabel)+'</b> '+esc(p.chartLabel)+'<p>'+esc(p.catalyst)+'</p><div class="pair">'+blocks.map(([a,b])=>'<div><small>'+esc(a)+'</small><br>'+esc(b||'—')+'</div>').join('')+'</div><p>'+esc(p.skipRule)+'</p>'+(mail?detail:'<details><summary>Chart, Valuation & Guardrails</summary>'+detail+'</details>')+'</article>'
+ }).join('')+'</div>'
+ }
+ html+='<h2>Market board</h2><div class="grid">'+Object.entries(cfg.tiers).map(([tier,list])=>'<article><h3>'+esc(tier)+'</h3>'+list.map(t=>'<p><b>'+esc(t)+'</b> &nbsp; '+quote(t)+'<br><span class="muted">'+review(d.screener.find(r=>r.ticker===t))+'</span></p>').join('')+'</article>').join('')+'</div>';
+ html+='<section><h2>Latest news</h2>'+ (d.news.map(n=>'<p><b>'+esc(n.tag)+'</b> '+esc(n.text)+(n.sourceIdx?' ['+esc(n.sourceIdx)+']':'')+'</p>').join('')||'No sourced headlines in this edition.')+'</section>';
+ html+='<section><h2>Options context</h2><p>Verify expiry, IV, spread and earnings with a current chain. Quote refreshes do not update options.</p><div class="grid">'+(d.picks.filter(p=>p.options).map(p=>'<article><h3>'+esc(p.ticker)+'</h3>'+entries(p.options)+'</article>').join('')||'No options supplied.')+'</div></section>';
+ return html+'<section><h2>Guardrails</h2>'+cfg.skipRules.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p>Hold for earnings within '+cfg.earningsDays+' calendar days. Verify missing dates.</p></section>'+(d.sources.length?'<h3>Sources</h3><ol>'+d.sources.map(s=>'<li><a rel="noopener noreferrer" target="_blank" href="'+esc(s.url)+'">'+esc(s.title)+'</a></li>').join('')+'</ol>':'')
+}
+function render(){
+ $('date').textContent=fmt(Date.now());$('title').textContent=active.title||'Daily watchlist';
+ $('sub').textContent=(active.asOf||active.screener.length ? active.subtitle : '')||'Snapshot research · prices are not live';
+ $('status').textContent=state();$('screen').textContent='Screener · '+Object.keys(tiers).length;
+ $('page').innerHTML=report()
+}
+function show(title,html){
+ $('heading').textContent=title;$('panel').innerHTML=html;$('error').textContent='';$('modal').showModal()
+}
+$('close').onclick=()=>$('modal').close();
+$('screen').onclick=()=>{
+ show('Five checks','<p>News needs a specific catalyst. Trade requires heavy volume. Skip passes when no exclusion applies. Price needs a confirmed close. Chart must not be weak.</p><p>✓ Pass · ! Qualified pass for News or Chart · ✕ Fail · – Unknown</p><select aria-label="Tier" id="filter"><option value="">All tiers</option>'+Object.keys(cfg.tiers).map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><div id="results">'+table()+'</div>');
+ $('filter').onchange=e=>$('results').innerHTML=table(e.target.value)
+};
+async function copy(id){
+ const el=$(id);el.select();
+ try{await navigator.clipboard.writeText(el.value);$('error').textContent='Copied.'}
+ catch{$('error').textContent='Press Ctrl+C or Command+C to copy the selection.'}
+}
+$('email').onclick=()=>{
+ show('Email Digest','<button id="copy">Copy HTML</button> <button id="rich">Copy formatted email</button><textarea aria-label="Digest HTML" id="html" readonly></textarea><div class="paper" id="preview"></div>');
+ const html='<div style="font:15px/1.5 Arial;color:#192d29;max-width:760px"><h1>'+esc($('title').textContent)+'</h1><p>'+esc(state())+'</p>'+report(true)+'<h2>Five checks</h2>'+table()+'<p>Research only. Verify all prices independently.</p></div>';
+ $('html').value=html;$('preview').innerHTML=html;$('copy').onclick=()=>copy('html');
+ $('rich').onclick=async()=>{
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([$('preview').innerText],{type:'text/plain'})})]);$('error').textContent='Formatted digest copied.'}
+  catch{const selection=getSelection();selection.selectAllChildren($('preview'));$('error').textContent='Press Ctrl+C or Command+C to copy the formatted selection.'}
+ }
+};
+$('edit').onclick=()=>{
+ show('Daily Data / Import','<p>Replace the local edition with JSON or CSV. A quote-only CSV merges into the current view. Use UTC quote times. Undated prototype reviews stay marked stale.</p><input type="file" id="file" accept=".json,.csv"><textarea aria-label="Snapshot" id="raw"></textarea><nav><button class="primary" id="apply">Save manual override</button><button id="compact">Copy compact JSON</button><button id="format">Format JSON</button><button id="export">Export active JSON</button></nav>');
+ $('raw').value=JSON.stringify(active,null,2);
+ $('file').onchange=async e=>{if(e.target.files[0])$('raw').value=await e.target.files[0].text()};
+ function read(id){
+  const raw=$('raw').value.trim(),json=raw.startsWith('{');
+  let d=json?JSON.parse(raw):csv(raw);
+  if(id==='apply'&&!json&&!d.screener.length)d={...active,quotes:{...active.quotes,...d.quotes}};
+  return validate(d)
+ }
+ for(const id of ['apply','compact','format'])$(id).onclick=()=>{
+  try{
+   const d=read(id);$('error').textContent='';
+   if(id==='apply'){
+    localStorage.setItem(key,JSON.stringify(d));active=d;local=true;render();$('modal').close()
+   }else{$('raw').value=JSON.stringify(d,null,id==='format'?2:0);if(id==='compact')copy('raw')}
+  }catch(e){$('error').textContent=e.message}
+ };
+ $('export').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(active,null,2)],{type:'application/json'}));a.download='watchlist.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+};
+async function get(path){
+ const response=await fetch('./'+path+'?v='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+ test(response.ok,path+' unavailable');return response.json()
+}
+async function load(reset=false){
+ for(const b of document.querySelectorAll('header button'))b.disabled=true;
+ try{
+  cfg=await get('config/universe.json');
+  tiers=Object.fromEntries(Object.entries(cfg.tiers).flatMap(([k,v])=>v.map(t=>[t,k])));
+  let latest;
+  warning='';
+  try{latest=validate(await get('data/latest.json'))}
+  catch(e){warning='Latest unavailable or invalid. '+e.message;if(active){render();return}}
+  if(reset&&latest)localStorage.removeItem(key);
+  active=latest||empty();local=false;
+  try{const saved=localStorage.getItem(key);if(saved){active=validate(JSON.parse(saved));local=true}}
+  catch{warning+=' Browser storage unavailable or override invalid.'}
+  render()
+ }catch(e){$('status').textContent='Load failed · '+e.message+' · Serve over HTTP and retry.'}
+ finally{for(const b of document.querySelectorAll('header button'))b.disabled=!active&&b.id!=='reset'}
+}
+$('reset').onclick=()=>load(true);
+setInterval(()=>{if(active)render()},60000);
+load()
+</script>
+</html>
