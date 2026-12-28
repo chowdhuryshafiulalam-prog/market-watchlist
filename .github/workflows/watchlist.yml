@@ -1,0 +1,39 @@
+name: Watchlist
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: "Public compact JSON or CSV. Leave blank for quotes only."
+        required: false
+        type: string
+  # schedule:
+  #   - cron: '30 22 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: watchlist
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and update
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          if [ -n "$SNAPSHOT" ]; then
+            printf '%s' "$SNAPSHOT" | python3 scripts/update_watchlist.py --import -
+          else
+            python3 scripts/update_watchlist.py --fetch
+          fi
+      - name: Publish changed data
+        run: |
+          git add data/latest.json data/history
+          git diff --cached --quiet && exit 0
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -m "Refresh watchlist [skip netlify]"
+          git push origin HEAD:main
