@@ -41,6 +41,11 @@ The original Google Sites Daily Data → Export JSON can be opened locally. Unda
 
 ## Local use and troubleshooting
 
+For a future interface change, use Python 3.11+ for the build. In PowerShell run the following from the repository root, then upload only watchlist-deploy.zip to the existing Netlify project's Deploys page. The generated archive and public directory are build outputs. Leave them out of commits.
+
+    $env:PUBLIC_REPO = "chowdhuryshafiulalam-prog/market-watchlist"
+    py -3 scripts/update_watchlist.py --build
+
 Run from the extracted root with Python 3.10 or later. On Windows substitute py for python if needed. No pip packages are required.
 
     python -m http.server 8000 --bind 127.0.0.1
