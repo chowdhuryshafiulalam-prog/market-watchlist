@@ -1,5 +1,11 @@
 # Market Intelligence & Watchlist
 
+**Live site** · [ailab2-watchlist.netlify.app](https://ailab2-watchlist.netlify.app/) · [Run the watchlist update](https://github.com/chowdhuryshafiulalam-prog/market-watchlist/actions/workflows/watchlist.yml)
+
+This installation uses Netlify Drop with a same-origin proxy to GitHub main. Use the workflow for data changes. No redeployment is needed for daily data. The setup instructions below are for a fresh Git-connected installation. For the existing site, updates to code or configuration require rebuilding the public folder and uploading it to the existing project's Deploys page. Keep PUBLIC_REPO set to chowdhuryshafiulalam-prog/market-watchlist when building. Keep the deployed _headers file alongside _redirects. No GitHub app access is required for this deployment.
+
+On a long weekend an empty symbol may receive a provider observation less than 96 hours old. Observations 36 hours or older are marked stale and never replace an existing quote. No earnings dates, trading plans or headlines are generated from quotes.
+
 A static edition of the Google Sites watchlist. Its 16 symbols, four tiers, five checks, plan details, options notes and source references carry over. The starting files contain no sample market claims. A blank screen of prices marked with dashes is expected before your first update.
 
 ## Go live in five steps
