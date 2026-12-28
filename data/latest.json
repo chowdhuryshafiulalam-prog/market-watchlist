@@ -1,11 +1,30 @@
 {
-  "asOf": null,
   "title": "Market Intelligence & Watchlist",
-  "subtitle": "Waiting for the first verified snapshot",
-  "meta": {},
+  "subtitle": "Holiday week · Dec 28–31, 2026 · Calendar brief only",
+  "asOf": "2026-12-28T01:07:34Z",
+  "meta": {
+    "sectorMix": "AI & Chips · Power & Grid · Big Tech"
+  },
+  "news": [
+    {
+      "tag": "NYSE calendar",
+      "text": "Equities closed early on Dec 24. Markets were closed Dec 25 and are scheduled to close for New Year’s Day on Friday, Jan 1. Check timestamps before using last week’s prices.",
+      "sourceIdx": 1
+    }
+  ],
+  "sources": [
+    {
+      "title": "NYSE Group · 2026–2028 holiday and early closing calendar",
+      "url": "https://ir.theice.com/press/news-details/2025/NYSE-Group-Announces-2026-2027-and-2028-Holiday-and-Early-Closings-Calendar/"
+    }
+  ],
+  "screener": [
+    {
+      "ticker": "SPY",
+      "verdict": "Market benchmark only. No directional view.",
+      "tier": "Tier 4: Bench"
+    }
+  ],
   "picks": [],
-  "news": [],
-  "screener": [],
-  "sources": [],
   "quotes": {}
 }
