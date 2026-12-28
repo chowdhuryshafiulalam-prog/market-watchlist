@@ -1,0 +1,16 @@
+{
+  "tiers": {
+    "Tier 1: AI & Chips": ["AVGO", "NVDA", "AMD", "TSM", "MU"],
+    "Tier 2: Power & Grid": ["VRT", "VST", "CEG", "ETN"],
+    "Tier 3: Big Tech": ["AAPL", "AMZN", "MSFT", "META", "GOOGL"],
+    "Tier 4: Bench": ["TSLA", "SPY"]
+  },
+  "benchmark": "SPY",
+  "staleHours": 36,
+  "earningsDays": 5,
+  "skipRules": [
+    "Wait until 8:45 AM Central. Check the opening price against the plan’s upper limit and invalidation level.",
+    "Skip unsettled post-earnings moves. Verify the next report before considering a plan or an option expiry.",
+    "SPY is a market benchmark only. A quote alone never passes the five checks."
+  ]
+}
